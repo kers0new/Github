@@ -1,0 +1,50 @@
+local UIS = game:GetService("UserInputService")
+local TWS = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local player = game.Players.LocalPlayer
+local enabled = false
+
+-- MODERN UI (RIGHT SIDE)
+local sg = Instance.new("ScreenGui", player.PlayerGui)
+local btn = Instance.new("TextButton", sg)
+btn.Size, btn.Position = UDim2.new(0,140,0,45), UDim2.new(1,-155,0.5,-22)
+btn.BackgroundColor3, btn.Text = Color3.fromRGB(10,10,15), "BYPASS: OFF"
+btn.TextColor3, btn.Font, btn.TextSize = Color3.new(1,1,1), "GothamBold", 11
+Instance.new("UICorner", btn).CornerRadius = UDim.new(0,10)
+local stroke = Instance.new("UIStroke", btn)
+stroke.Color, stroke.Thickness = Color3.fromRGB(255,0,50), 2
+
+-- FIXED DRAG
+local drag, dStart, sPos
+btn.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 then drag = true; dStart = i.Position; sPos = btn.Position end end)
+UIS.InputChanged:Connect(function(i) if drag and i.UserInputType == Enum.UserInputType.MouseMovement then 
+    local d = i.Position - dStart; btn.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + d.X, sPos.Y.Scale, sPos.Y.Offset + d.Y) 
+end end)
+UIS.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 then drag = false end end)
+
+-- TOGGLE
+btn.MouseButton1Click:Connect(function()
+    enabled = not enabled
+    btn.Text = enabled and "BYPASS: ON" or "BYPASS: OFF"
+    TWS:Create(stroke, TweenInfo.new(0.3), {Color = enabled and Color3.fromRGB(0,255,100) or Color3.fromRGB(255,0,50)}):Play()
+end)
+
+-- AUTO-BYPASS LOGIC
+UIS.JumpRequest:Connect(function()
+    if enabled then
+        local char = player.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        
+        if hum and hrp then
+            -- 1. SPOOF STATE: Tells the server we are "Landed" so the jump looks legal
+            hum:ChangeState(Enum.HumanoidStateType.Landed)
+            
+            -- 2. APPLY VELOCITY: Manually sets upward force (Bypasses "Jump Power" checks)
+            hrp.AssemblyLinearVelocity = Vector3.new(hrp.AssemblyLinearVelocity.X, 52, hrp.AssemblyLinearVelocity.Z)
+            
+            -- 3. ANTI-GLITCH: Brief pause to prevent velocity stacking (which triggers auto-kill)
+            task.wait(0.05)
+        end
+    end
+end)
